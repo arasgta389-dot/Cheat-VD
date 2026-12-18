@@ -325,18 +325,6 @@ local function scanG()
     end
 end
 
-_G.VD={C=C,P=P,pl=pl,isK=isK,isKOne=isKOne,resolveKillers=resolveKillers,box=box,scanG=scanG,gp=gp}
-print("[VD] PART 1 OK")
-local VD=_G.VD
-local C=VD.C
-local P=VD.P
-local pl=VD.pl
-local gp=VD.gp
-local R=game:GetService("RunService")
-local L=game:GetService("Lighting")
-local W=game:GetService("Workspace")
-local cam=W.CurrentCamera
-
 local Cone={}
 local function mkCone(ch)
     if Cone[ch] then return end
@@ -390,23 +378,23 @@ end)
 for _,p in ipairs(P:GetPlayers()) do
     p.CharacterAdded:Connect(function()
         task.wait(0.3)
-        pcall(VD.box,p)
+        pcall(applyColor,p)
     end)
 end
 P.PlayerAdded:Connect(function(p)
     p.CharacterAdded:Connect(function()
         task.wait(0.3)
-        pcall(VD.box,p)
+        pcall(applyColor,p)
     end)
 end)
 
 task.spawn(function()
     while task.wait(0.5) do
-        VD.resolveKillers()
-        for _,p in ipairs(P:GetPlayers()) do pcall(VD.box,p) end
-        pcall(VD.scanG)
+        resolveKillers()
+        for _,p in ipairs(P:GetPlayers()) do pcall(box,p) end
+        pcall(scanG)
         for _,p in ipairs(P:GetPlayers()) do
-            if p~=pl and VD.isKOne(p) and p.Character and C.EK then pcall(mkCone,p.Character) end
+            if p~=pl and isKOne(p) and p.Character and C.EK then pcall(mkCone,p.Character) end
         end
     end
 end)
@@ -448,17 +436,15 @@ task.spawn(function()
     end
 end)
 
-VD.mkCone=mkCone
-VD.zoom=zoom
-VD.sky=sky
-print("[VD] PART 2 OK")
+_G.VD={C=C,P=P,pl=pl,isK=isK,isKOne=isKOne,resolveKillers=resolveKillers,box=box,scanG=scanG,zoom=zoom,sky=sky,gp=gp,mkCone=mkCone}
+print("[VD] PART 1 OK")
 local VD=_G.VD
 local P=VD.P
 local pl=VD.pl
 local C=VD.C
 local gp=VD.gp
 
-local function buildMenuPart1()
+local function buildGUI()
     local par=gp()
     if par:FindFirstChild("VD_G") then return end
     local G=Instance.new("ScreenGui")
@@ -467,23 +453,25 @@ local function buildMenuPart1()
     G.DisplayOrder=999
     G.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
     G.Parent=par
+
     local M=Instance.new("Frame",G)
-    M.Name="M"
     M.Size=UDim2.new(0,250,0,345)
     M.Position=UDim2.new(0.5,-125,0.5,-172)
     M.BackgroundColor3=Color3.fromRGB(18,18,22)
     M.BorderSizePixel=0
     M.Active=true
     Instance.new("UICorner",M).CornerRadius=UDim.new(0,8)
+
     local T=Instance.new("TextLabel",M)
     T.Size=UDim2.new(1,-50,0,22)
     T.Position=UDim2.new(0,8,0,0)
     T.BackgroundTransparency=1
-    T.Text="VD v51"
+    T.Text="VD v52"
     T.TextColor3=Color3.fromRGB(230,230,240)
     T.Font=Enum.Font.GothamBold
     T.TextSize=12
     T.TextXAlignment=Enum.TextXAlignment.Left
+
     local Mn=Instance.new("TextButton",M)
     Mn.Size=UDim2.new(0,18,0,18)
     Mn.Position=UDim2.new(1,-42,0,2)
@@ -491,6 +479,7 @@ local function buildMenuPart1()
     Mn.Text="-"
     Mn.TextColor3=Color3.fromRGB(220,220,230)
     Instance.new("UICorner",Mn).CornerRadius=UDim.new(0,4)
+
     local Cl=Instance.new("TextButton",M)
     Cl.Size=UDim2.new(0,18,0,18)
     Cl.Position=UDim2.new(1,-22,0,2)
@@ -498,8 +487,8 @@ local function buildMenuPart1()
     Cl.Text="x"
     Cl.TextColor3=Color3.fromRGB(220,220,230)
     Instance.new("UICorner",Cl).CornerRadius=UDim.new(0,4)
+
     local Fb=Instance.new("TextButton",G)
-    Fb.Name="FB"
     Fb.Size=UDim2.new(0,38,0,38)
     Fb.Position=UDim2.new(0,12,0,58)
     Fb.BackgroundColor3=Color3.fromRGB(30,30,38)
@@ -507,9 +496,11 @@ local function buildMenuPart1()
     Fb.TextColor3=Color3.fromRGB(220,220,230)
     Fb.Visible=false
     Instance.new("UICorner",Fb).CornerRadius=UDim.new(0,8)
+
     Mn.MouseButton1Click:Connect(function() M.Visible=false; Fb.Visible=true end)
     Cl.MouseButton1Click:Connect(function() M.Visible=false; Fb.Visible=true end)
     Fb.MouseButton1Click:Connect(function() M.Visible=true; Fb.Visible=false end)
+
     local function tog(y,txt,init,cb)
         local b=Instance.new("TextButton",M)
         b.Size=UDim2.new(1,-14,0,22)
@@ -529,10 +520,12 @@ local function buildMenuPart1()
             cb(s)
         end)
     end
+
     local y=26
     tog(y,"ESP Players",C.EP,function(v) C.EP=v end); y=y+24
     tog(y,"ESP Killer",C.EK,function(v) C.EK=v end); y=y+24
     tog(y,"ESP Generators",C.EG,function(v) C.EG=v; VD.scanG() end); y=y+24
+
     local skinNames={"Green","Red","Neon","Rainbow"}
     local sb=Instance.new("TextButton",M)
     sb.Size=UDim2.new(1,-14,0,22)
@@ -550,7 +543,9 @@ local function buildMenuPart1()
         for _,p in ipairs(P:GetPlayers()) do pcall(VD.box,p) end
     end)
     y=y+24
+
     tog(y,"Sky FX",C.SFX,function(v) C.SFX=v end); y=y+24
+
     local skyNames={"Night","Blood","Neon"}
     local kb=Instance.new("TextButton",M)
     kb.Size=UDim2.new(1,-14,0,22)
@@ -567,24 +562,7 @@ local function buildMenuPart1()
         kb.Text="Sky: "..skyNames[C.SK]
         VD.sky()
     end)
-    VD.menuY=y+24
-    VD.menuM=M
-    VD.menuG=G
-end
-
-buildMenuPart1()
-print("[VD] PART 3 OK")
-local VD=_G.VD
-local P=VD.P
-local pl=VD.pl
-local C=VD.C
-local gp=VD.gp
-
-local function buildMenuPart2()
-    local M=VD.menuM
-    if not M or not M.Parent then return end
-    local G=VD.menuG
-    local y=VD.menuY or 100
+    y=y+24
 
     local funcs={
         {"Fullbright",C.FB,function(v) C.FB=v end},
@@ -704,44 +682,21 @@ local function buildMenuPart2()
     end)
 end
 
-buildMenuPart2()
+buildGUI()
 
 task.spawn(function()
-    while task.wait(0.3) do
+    while task.wait(0.2) do
         local par=gp()
         if not par:FindFirstChild("VD_G") then
-            if _G.VD.menuY then
-                local g=par:FindFirstChild("VD_G")
-                if not g then
-                    local G=Instance.new("ScreenGui")
-                    G.Name="VD_G"
-                    G.ResetOnSpawn=false
-                    G.DisplayOrder=999
-                    G.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
-                    G.Parent=par
-                    local M=Instance.new("Frame",G)
-                    M.Name="M"
-                    M.Size=UDim2.new(0,250,0,345)
-                    M.Position=UDim2.new(0.5,-125,0.5,-172)
-                    M.BackgroundColor3=Color3.fromRGB(18,18,22)
-                    M.BorderSizePixel=0
-                    M.Active=true
-                    Instance.new("UICorner",M).CornerRadius=UDim.new(0,8)
-                    _G.VD.menuM=M
-                    _G.VD.menuG=G
-                end
-            end
+            pcall(buildGUI)
         else
             local g=par.VD_G
-            if not g:FindFirstChild("DL") then
-                _G.VD.menuM=g:FindFirstChild("M")
-                _G.VD.menuG=g
-            end
+            if not g:FindFirstChild("DL") then pcall(buildGUI) end
         end
     end
 end)
 
-print("[VD] PART 4 OK")
+print("[VD] PART 2 OK")
 local VD=_G.VD
 local P=VD.P
 local pl=VD.pl
@@ -764,9 +719,9 @@ local function isDown(ch)
     return false
 end
 
-local function findPlayerAt(pos, onlyTarget)
+local function findPlayerAt(pos, onlyTarget, radius)
     local c=W.CurrentCamera
-    local best,bd=nil,25
+    local best,bd=nil, radius or 55
     for _,p in ipairs(P:GetPlayers()) do
         if p~=pl and p.Character then
             if onlyTarget and p~=AB.Target then continue end
@@ -787,12 +742,17 @@ local function isGuiClick(pos)
     local pg=pl:FindFirstChild("PlayerGui")
     if not pg then return false end
     for _,g in ipairs(pg:GetDescendants()) do
-        if g:IsA("GuiObject") and g.Visible then
-            local okActive=g:IsA("GuiButton") or g.Active
-            if okActive then
+        if g:IsA("GuiButton") and g.Visible then
+            local p=g
+            local own=false
+            for _=1,5 do
+                if p and (p.Name=="VD_G" or p.Name=="VD_AB" or p.Name=="VD_CR") then own=true; break end
+                p=p.Parent
+            end
+            if not own then
                 local p2=g.AbsolutePosition
                 local sz=g.AbsoluteSize
-                if sz.X>8 and sz.Y>8 and pos.X>=p2.X and pos.X<=p2.X+sz.X and pos.Y>=p2.Y and pos.Y<=p2.Y+sz.Y then
+                if sz.X>10 and sz.Y>10 and pos.X>=p2.X and pos.X<=p2.X+sz.X and pos.Y>=p2.Y and pos.Y<=p2.Y+sz.Y then
                     return true
                 end
             end
@@ -807,29 +767,21 @@ U.InputBegan:Connect(function(input,processed)
     if not VD.isK(pl) then return end
     if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
         local pos=Vector2.new(input.Position.X,input.Position.Y)
-        if tick()<AB.LockUntil then return end
         if isGuiClick(pos) then return end
-        local cur=AB.Target and findPlayerAt(pos,true)
-        if cur then
-            AB.Enabled=true
-            AB.LockUntil=tick()+0.4
-            return
-        end
-        local t=findPlayerAt(pos,false)
-        if t then
-            if AB.Target and t~=AB.Target then
-                local curCh=AB.Target.Character
-                local newCh=t.Character
-                if curCh and newCh then
-                    local chHrp=curCh:FindFirstChild("HumanoidRootPart")
-                    local nHrp=newCh:FindFirstChild("HumanoidRootPart")
-                    if chHrp and nHrp then
-                        local dc=W.CurrentCamera:WorldToViewportPoint(chHrp.Position)
-                        local dn=W.CurrentCamera:WorldToViewportPoint(nHrp.Position)
-                        if (Vector2.new(dc.X,dc.Y)-pos).Magnitude<25 then return end
-                    end
-                end
+
+        if AB.Target then
+            local cur=findPlayerAt(pos,true,70)
+            if cur then
+                AB.Enabled=true
+                AB.LockUntil=tick()+0.4
+                return
             end
+        end
+
+        if tick()<AB.LockUntil then return end
+
+        local t=findPlayerAt(pos,false,55)
+        if t then
             AB.Target=t
             AB.Hits=0
             AB.Enabled=true
@@ -943,4 +895,4 @@ end)
 VD.resolveKillers()
 VD.sky()
 pcall(VD.scanG)
-print("[VD] PART 5 OK - v51")
+print("[VD] PART 3 OK - v52")
