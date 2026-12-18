@@ -4,10 +4,18 @@ local L=game:GetService("Lighting")
 local W=game:GetService("Workspace")
 local pl=P.LocalPlayer
 local cam=W.CurrentCamera
+local CoreGui=nil
+pcall(function() CoreGui=game:GetService("CoreGui") end)
+
+local function gp()
+    if CoreGui then return CoreGui end
+    return pl.PlayerGui
+end
 
 for _,n in ipairs({"VD_E","VD_G","VD_CR","VD_AB"}) do
     local o=W:FindFirstChild(n) or pl.PlayerGui:FindFirstChild(n)
     if o then o:Destroy() end
+    if CoreGui and CoreGui:FindFirstChild(n) then CoreGui[n]:Destroy() end
 end
 
 local C={EP=true,EK=true,EG=true,SFX=true,FOV=90,ZM=35,SP=1,SK=1,
@@ -57,7 +65,6 @@ local function applyColor(p)
     elseif C.SP==2 then col=Color3.fromRGB(255,0,0)
     elseif C.SP==3 then col=Color3.fromRGB(0,255,255)
     else col=Color3.fromHSV(tick()%1,1,1) end
-
     local ok=pcall(function()
         local h=HL[p]
         if not h or h.Parent~=c then
@@ -77,7 +84,6 @@ local function applyColor(p)
             h.OutlineColor=col
         end
     end)
-
     if not ok or not HL[p] or not HL[p].Parent then
         if HL[p] then HL[p]:Destroy(); HL[p]=nil end
         local boxes=HLPart[p]
@@ -365,13 +371,14 @@ task.spawn(function()
         else
             pcall(function() settings().Rendering.QualityLevel=Enum.QualityLevel.Automatic end)
         end
-        local cr=pl.PlayerGui:FindFirstChild("VD_CR")
+        local par=gp()
+        local cr=par:FindFirstChild("VD_CR")
         if C.CR then
             if not cr then
                 cr=Instance.new("ScreenGui")
                 cr.Name="VD_CR"
                 cr.ResetOnSpawn=false
-                cr.Parent=pl.PlayerGui
+                cr.Parent=par
                 local dot=Instance.new("Frame",cr)
                 dot.Size=UDim2.new(0,4,0,4)
                 dot.Position=UDim2.new(0.5,-2,0.5,-2)
@@ -384,21 +391,23 @@ task.spawn(function()
     end
 end)
 
-_G.VD={C=C,P=P,pl=pl,isK=isK,box=box,scanG=scanG,zoom=zoom,sky=sky}
+_G.VD={C=C,P=P,pl=pl,isK=isK,box=box,scanG=scanG,zoom=zoom,sky=sky,gp=gp}
 print("[VD] PART 1 OK")
 local VD=_G.VD
 local P=VD.P
 local pl=VD.pl
 local C=VD.C
+local gp=VD.gp
 
 local function buildGUI()
-    if pl.PlayerGui:FindFirstChild("VD_G") then return end
+    local par=gp()
+    if par:FindFirstChild("VD_G") then return end
     local G=Instance.new("ScreenGui")
     G.Name="VD_G"
     G.ResetOnSpawn=false
     G.DisplayOrder=999
     G.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
-    G.Parent=pl.PlayerGui
+    G.Parent=par
 
     local M=Instance.new("Frame",G)
     M.Size=UDim2.new(0,250,0,345)
@@ -412,7 +421,7 @@ local function buildGUI()
     T.Size=UDim2.new(1,-50,0,22)
     T.Position=UDim2.new(0,8,0,0)
     T.BackgroundTransparency=1
-    T.Text="VD v47"
+    T.Text="VD v48"
     T.TextColor3=Color3.fromRGB(230,230,240)
     T.Font=Enum.Font.GothamBold
     T.TextSize=12
@@ -631,8 +640,14 @@ end
 buildGUI()
 
 task.spawn(function()
-    while task.wait(0.5) do
-        if not pl.PlayerGui:FindFirstChild("VD_G") then pcall(buildGUI) end
+    while task.wait(0.2) do
+        local par=gp()
+        if not par:FindFirstChild("VD_G") then
+            pcall(buildGUI)
+        else
+            local g=par.VD_G
+            if not g:FindFirstChild("DL") then pcall(buildGUI) end
+        end
     end
 end)
 
@@ -641,6 +656,7 @@ local VD=_G.VD
 local P=VD.P
 local pl=VD.pl
 local C=VD.C
+local gp=VD.gp
 local W=game:GetService("Workspace")
 local U=game:GetService("UserInputService")
 local R=game:GetService("RunService")
@@ -745,38 +761,45 @@ task.spawn(function()
     end
 end)
 
-task.spawn(function()
-    while task.wait(1) do
-        if not pl.PlayerGui:FindFirstChild("VD_AB") then
-            local g=Instance.new("ScreenGui")
-            g.Name="VD_AB"
-            g.ResetOnSpawn=false
-            g.DisplayOrder=998
-            g.Parent=pl.PlayerGui
-            local lbl=Instance.new("TextLabel",g)
-            lbl.Name="Target"
-            lbl.Size=UDim2.new(0,200,0,24)
-            lbl.Position=UDim2.new(0.5,-100,0,10)
-            lbl.BackgroundColor3=Color3.fromRGB(18,18,22)
-            lbl.BackgroundTransparency=0.2
-            lbl.Text="AB: OFF"
-            lbl.TextColor3=Color3.fromRGB(255,220,0)
-            lbl.Font=Enum.Font.GothamBold
-            lbl.TextSize=12
-            Instance.new("UICorner",lbl).CornerRadius=UDim.new(0,6)
-            task.spawn(function()
-                while task.wait(0.2) do
-                    if not g or not g.Parent then break end
-                    if C.AB and AB.Enabled and AB.Target then
-                        lbl.Text=string.format("AB: %s [%d/2]",AB.Target.Name,AB.Hits)
-                    elseif C.AB and AB.Enabled then
-                        lbl.Text="AB: ON (tap player)"
-                    else
-                        lbl.Text="AB: OFF"
-                    end
-                end
-            end)
+local function buildAB()
+    local par=gp()
+    if par:FindFirstChild("VD_AB") then return end
+    local g=Instance.new("ScreenGui")
+    g.Name="VD_AB"
+    g.ResetOnSpawn=false
+    g.DisplayOrder=998
+    g.Parent=par
+    local lbl=Instance.new("TextLabel",g)
+    lbl.Name="Target"
+    lbl.Size=UDim2.new(0,200,0,24)
+    lbl.Position=UDim2.new(0.5,-100,0,10)
+    lbl.BackgroundColor3=Color3.fromRGB(18,18,22)
+    lbl.BackgroundTransparency=0.2
+    lbl.Text="AB: OFF"
+    lbl.TextColor3=Color3.fromRGB(255,220,0)
+    lbl.Font=Enum.Font.GothamBold
+    lbl.TextSize=12
+    Instance.new("UICorner",lbl).CornerRadius=UDim.new(0,6)
+    task.spawn(function()
+        while task.wait(0.2) do
+            if not g or not g.Parent then break end
+            if C.AB and AB.Enabled and AB.Target then
+                lbl.Text=string.format("AB: %s [%d/2]",AB.Target.Name,AB.Hits)
+            elseif C.AB and AB.Enabled then
+                lbl.Text="AB: ON (tap player)"
+            else
+                lbl.Text="AB: OFF"
+            end
         end
+    end)
+end
+
+buildAB()
+
+task.spawn(function()
+    while task.wait(0.2) do
+        local par=gp()
+        if not par:FindFirstChild("VD_AB") then pcall(buildAB) end
     end
 end)
 
