@@ -22,18 +22,62 @@ local C={EP=true,EK=true,EG=true,SFX=true,FOV=90,ZM=35,SP=1,SK=1,
 FB=false,NF=false,AMB=false,NS=false,NP=false,CR=false,LR=false,AB=true,
 PC=Color3.fromRGB(0,255,0),KC=Color3.fromRGB(255,0,0),LC=Color3.fromRGB(255,255,255),GC=Color3.fromRGB(255,220,0)}
 
+local _killerCache={}
+
 local function isK(p)
-    if p.Team and (p.Team.Name:lower():find("kill") or p.Team.Name:lower():find("mur")) then return true end
     local c=p.Character
-    if c then
-        local h=c:FindFirstChildOfClass("Humanoid")
-        if h and h.MaxHealth>150 then return true end
-        for _,o in ipairs(c:GetDescendants()) do
-            local n=o.Name:lower()
-            if n:find("knife") or n:find("weapon") or n:find("mask") then return true end
+    if p.Team then
+        local tn=p.Team.Name:lower()
+        if tn=="killer" or tn=="murderer" or tn=="slasher" or tn=="killerteam" or tn=="murdererteam" then return true end
+        if tn:find("survivor") or tn:find("innocent") or tn:find("civilian") then return false end
+    end
+    local attrs={"IsKiller","Killer","IsMurderer","Murderer","Role","Team"}
+    for _,a in ipairs(attrs) do
+        local v=p:GetAttribute(a)
+        if v==true or (type(v)=="string" and (v:lower():find("kill") or v:lower():find("mur"))) then return true end
+        if v==false or (type(v)=="string" and (v:lower():find("surv") or v:lower():find("inn"))) then return false end
+        if c then
+            local cv=c:GetAttribute(a)
+            if cv==true or (type(cv)=="string" and (cv:lower():find("kill") or cv:lower():find("mur"))) then return true end
+            if cv==false or (type(cv)=="string" and (cv:lower():find("surv") or cv:lower():find("inn"))) then return false end
         end
     end
+    if c then
+        for _,o in ipairs(c:GetDescendants()) do
+            local n=o.Name:lower()
+            if n=="killer" or n=="murderer" or n=="killerweapon" or n=="killerstatus" or n=="killeraura" then return true end
+            if n=="survivor" or n=="innocent" or n=="survivorstatus" then return false end
+        end
+        for _,o in ipairs(c:GetDescendants()) do
+            local n=o.Name:lower()
+            if n=="killer_knife" or n=="killerknife" or n=="murderer_knife" or n=="slasher_knife" or n=="attackhitbox" then return true end
+        end
+        local h=c:FindFirstChildOfClass("Humanoid")
+        if h and h.MaxHealth>200 then return true end
+    end
     return false
+end
+
+local function resolveKillers()
+    _killerCache={}
+    local list={}
+    for _,p in ipairs(P:GetPlayers()) do
+        if p~=pl and isK(p) then table.insert(list,p) end
+    end
+    if #list>1 then
+        local strict=nil
+        for _,p in ipairs(list) do
+            local tn=p.Team and p.Team.Name:lower() or ""
+            if tn:find("killer") or tn:find("murder") or tn:find("slasher") then strict=p; break end
+        end
+        if strict then list={strict} else list={list[1]} end
+    end
+    for _,p in ipairs(list) do _killerCache[p]=true end
+end
+
+local function isKOne(p)
+    if p==pl then return isK(pl) end
+    return _killerCache[p]==true
 end
 
 local HL={}
@@ -49,7 +93,7 @@ local function applyColor(p)
         end
         return
     end
-    local k=isK(p)
+    local k=isKOne(p)
     local want=(p==pl) or (k and C.EK) or (not k and C.EP)
     if not want then
         if HL[p] then HL[p]:Destroy(); HL[p]=nil end
@@ -281,6 +325,18 @@ local function scanG()
     end
 end
 
+_G.VD={C=C,P=P,pl=pl,isK=isK,isKOne=isKOne,resolveKillers=resolveKillers,box=box,scanG=scanG,gp=gp}
+print("[VD] PART 1 OK")
+local VD=_G.VD
+local C=VD.C
+local P=VD.P
+local pl=VD.pl
+local gp=VD.gp
+local R=game:GetService("RunService")
+local L=game:GetService("Lighting")
+local W=game:GetService("Workspace")
+local cam=W.CurrentCamera
+
 local Cone={}
 local function mkCone(ch)
     if Cone[ch] then return end
@@ -334,22 +390,23 @@ end)
 for _,p in ipairs(P:GetPlayers()) do
     p.CharacterAdded:Connect(function()
         task.wait(0.3)
-        pcall(applyColor,p)
+        pcall(VD.box,p)
     end)
 end
 P.PlayerAdded:Connect(function(p)
     p.CharacterAdded:Connect(function()
         task.wait(0.3)
-        pcall(applyColor,p)
+        pcall(VD.box,p)
     end)
 end)
 
 task.spawn(function()
     while task.wait(0.5) do
-        for _,p in ipairs(P:GetPlayers()) do pcall(box,p) end
-        pcall(scanG)
+        VD.resolveKillers()
+        for _,p in ipairs(P:GetPlayers()) do pcall(VD.box,p) end
+        pcall(VD.scanG)
         for _,p in ipairs(P:GetPlayers()) do
-            if p~=pl and isK(p) and p.Character and C.EK then pcall(mkCone,p.Character) end
+            if p~=pl and VD.isKOne(p) and p.Character and C.EK then pcall(mkCone,p.Character) end
         end
     end
 end)
@@ -391,15 +448,17 @@ task.spawn(function()
     end
 end)
 
-_G.VD={C=C,P=P,pl=pl,isK=isK,box=box,scanG=scanG,zoom=zoom,sky=sky,gp=gp}
-print("[VD] PART 1 OK")
+VD.mkCone=mkCone
+VD.zoom=zoom
+VD.sky=sky
+print("[VD] PART 2 OK")
 local VD=_G.VD
 local P=VD.P
 local pl=VD.pl
 local C=VD.C
 local gp=VD.gp
 
-local function buildGUI()
+local function buildMenuPart1()
     local par=gp()
     if par:FindFirstChild("VD_G") then return end
     local G=Instance.new("ScreenGui")
@@ -410,6 +469,7 @@ local function buildGUI()
     G.Parent=par
 
     local M=Instance.new("Frame",G)
+    M.Name="M"
     M.Size=UDim2.new(0,250,0,345)
     M.Position=UDim2.new(0.5,-125,0.5,-172)
     M.BackgroundColor3=Color3.fromRGB(18,18,22)
@@ -421,7 +481,7 @@ local function buildGUI()
     T.Size=UDim2.new(1,-50,0,22)
     T.Position=UDim2.new(0,8,0,0)
     T.BackgroundTransparency=1
-    T.Text="VD v48"
+    T.Text="VD v49"
     T.TextColor3=Color3.fromRGB(230,230,240)
     T.Font=Enum.Font.GothamBold
     T.TextSize=12
@@ -444,6 +504,7 @@ local function buildGUI()
     Instance.new("UICorner",Cl).CornerRadius=UDim.new(0,4)
 
     local Fb=Instance.new("TextButton",G)
+    Fb.Name="FB"
     Fb.Size=UDim2.new(0,38,0,38)
     Fb.Position=UDim2.new(0,12,0,58)
     Fb.BackgroundColor3=Color3.fromRGB(30,30,38)
@@ -517,7 +578,24 @@ local function buildGUI()
         kb.Text="Sky: "..skyNames[C.SK]
         VD.sky()
     end)
-    y=y+24
+    VD.menuY=y+24
+    VD.menuM=M
+    VD.menuG=G
+end
+
+buildMenuPart1()
+print("[VD] PART 3 OK")
+local VD=_G.VD
+local P=VD.P
+local pl=VD.pl
+local C=VD.C
+local gp=VD.gp
+
+local function buildMenuPart2()
+    local M=VD.menuM
+    if not M or not M.Parent then return end
+    local G=VD.menuG
+    local y=VD.menuY or 100
 
     local funcs={
         {"Fullbright",C.FB,function(v) C.FB=v end},
@@ -623,7 +701,7 @@ local function buildGUI()
             local md=nil
             if mh then
                 for _,p in ipairs(P:GetPlayers()) do
-                    if p~=pl and VD.isK(p) and p.Character then
+                    if p~=pl and VD.isKOne(p) and p.Character then
                         local h=p.Character:FindFirstChild("HumanoidRootPart")
                         if h then
                             local d=(h.Position-mh.Position).Magnitude
@@ -637,21 +715,44 @@ local function buildGUI()
     end)
 end
 
-buildGUI()
+buildMenuPart2()
 
 task.spawn(function()
-    while task.wait(0.2) do
+    while task.wait(0.3) do
         local par=gp()
         if not par:FindFirstChild("VD_G") then
-            pcall(buildGUI)
+            if _G.VD.menuY then
+                local g=par:FindFirstChild("VD_G")
+                if not g then
+                    local G=Instance.new("ScreenGui")
+                    G.Name="VD_G"
+                    G.ResetOnSpawn=false
+                    G.DisplayOrder=999
+                    G.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+                    G.Parent=par
+                    local M=Instance.new("Frame",G)
+                    M.Name="M"
+                    M.Size=UDim2.new(0,250,0,345)
+                    M.Position=UDim2.new(0.5,-125,0.5,-172)
+                    M.BackgroundColor3=Color3.fromRGB(18,18,22)
+                    M.BorderSizePixel=0
+                    M.Active=true
+                    Instance.new("UICorner",M).CornerRadius=UDim.new(0,8)
+                    _G.VD.menuM=M
+                    _G.VD.menuG=G
+                end
+            end
         else
             local g=par.VD_G
-            if not g:FindFirstChild("DL") then pcall(buildGUI) end
+            if not g:FindFirstChild("DL") then
+                _G.VD.menuM=g:FindFirstChild("M")
+                _G.VD.menuG=g
+            end
         end
     end
 end)
 
-print("[VD] PART 2 OK")
+print("[VD] PART 4 OK")
 local VD=_G.VD
 local P=VD.P
 local pl=VD.pl
@@ -697,9 +798,9 @@ local function isGuiClick(pos)
     if not pg then return false end
     for _,g in ipairs(pg:GetDescendants()) do
         if (g:IsA("GuiButton") or g:IsA("ImageButton") or g:IsA("TextButton")) and g.Visible then
-            local gp2=g.AbsolutePosition
+            local p2=g.AbsolutePosition
             local sz=g.AbsoluteSize
-            if pos.X>=gp2.X and pos.X<=gp2.X+sz.X and pos.Y>=gp2.Y and pos.Y<=gp2.Y+sz.Y then
+            if pos.X>=p2.X and pos.X<=p2.X+sz.X and pos.Y>=p2.Y and pos.Y<=p2.Y+sz.Y then
                 return true
             end
         end
@@ -822,4 +923,7 @@ task.spawn(function()
     end
 end)
 
-print("[VD] PART 3 OK")
+VD.resolveKillers()
+VD.sky()
+pcall(VD.scanG)
+print("[VD] PART 5 OK")
