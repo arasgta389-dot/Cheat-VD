@@ -676,7 +676,7 @@ end
 
 local function findPlayerAt(pos)
     local c=W.CurrentCamera
-    local best,bd=nil,80
+    local best,bd=nil,60
     for _,p in ipairs(P:GetPlayers()) do
         if p~=pl and p.Character then
             local hrp=p.Character:FindFirstChild("HumanoidRootPart")
@@ -692,12 +692,31 @@ local function findPlayerAt(pos)
     return best
 end
 
+local function isGuiClick(pos)
+    local pg=pl:FindFirstChild("PlayerGui")
+    if not pg then return false end
+    for _,g in ipairs(pg:GetDescendants()) do
+        if (g:IsA("GuiButton") or g:IsA("ImageButton") or g:IsA("TextButton")) and g.Visible then
+            local gp2=g.AbsolutePosition
+            local sz=g.AbsoluteSize
+            if pos.X>=gp2.X and pos.X<=gp2.X+sz.X and pos.Y>=gp2.Y and pos.Y<=gp2.Y+sz.Y then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 U.InputBegan:Connect(function(input,processed)
-    if processed or not C.AB then return end
+    if processed then return end
+    if not C.AB then return end
     if not VD.isK(pl) then return end
     if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
-        local t=findPlayerAt(Vector2.new(input.Position.X,input.Position.Y))
+        local pos=Vector2.new(input.Position.X,input.Position.Y)
+        if isGuiClick(pos) then return end
+        local t=findPlayerAt(pos)
         if t then
+            if t==AB.Target then return end
             AB.Target=t
             AB.Hits=0
             AB.Enabled=true
