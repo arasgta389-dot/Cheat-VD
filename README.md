@@ -77,11 +77,46 @@ end
 
 local function isKOne(p)
     if p==pl then return isK(pl) end
-    return _killerCache[p]==true
+    if _killerCache[p] then return true end
+    return false
+end
+
+local function getBots()
+    local out={}
+    for _,m in ipairs(W:GetChildren()) do
+        if m:IsA("Model") and m~=pl.Character then
+            local h=m:FindFirstChildOfClass("Humanoid")
+            if h and not P:GetPlayerFromCharacter(m) then
+                table.insert(out,m)
+            end
+        end
+    end
+    return out
+end
+
+local function isBotKiller(m)
+    local n=m.Name:lower()
+    if n:find("killer") or n:find("murder") or n:find("slasher") then return true end
+    for _,o in ipairs(m:GetDescendants()) do
+        local on=o.Name:lower()
+        if on=="killer_knife" or on=="killerknife" or on=="murderer_knife" or on=="attackhitbox" then return true end
+    end
+    local h=m:FindFirstChildOfClass("Humanoid")
+    if h and h.MaxHealth>200 then return true end
+    return false
 end
 
 local HL={}
 local HLPart={}
+local HLBot={}
+local HLBotPart={}
+
+local function colorFor(k)
+    if C.SP==1 then return k and C.KC or C.PC end
+    if C.SP==2 then return Color3.fromRGB(255,0,0) end
+    if C.SP==3 then return Color3.fromRGB(0,255,255) end
+    return Color3.fromHSV(tick()%1,1,1)
+end
 
 local function applyColor(p)
     local c=p.Character
@@ -96,67 +131,69 @@ local function applyColor(p)
     local k=isKOne(p)
     local want=(p==pl) or (k and C.EK) or (not k and C.EP)
     if not want then
-        if HL[p] then HL[p]:Destroy(); HL[p]=nil end
-        if HLPart[p] then
-            for _,b in pairs(HLPart[p]) do pcall(function() b:Destroy() end) end
-            HLPart[p]=nil
-        end
+        if HL[p] then HL[p].Enabled=false end
+        if HLPart[p] then for _,b in pairs(HLPart[p]) do pcall(function() b.Enabled=false end) end end
         return
     end
     local col
-    if p==pl then col=C.LC
-    elseif C.SP==1 then col=k and C.KC or C.PC
-    elseif C.SP==2 then col=Color3.fromRGB(255,0,0)
-    elseif C.SP==3 then col=Color3.fromRGB(0,255,255)
-    else col=Color3.fromHSV(tick()%1,1,1) end
-    local ok=pcall(function()
-        local h=HL[p]
-        if not h or h.Parent~=c then
-            if h then h:Destroy() end
-            h=Instance.new("Highlight")
-            h.Name="VD_HL"
-            h.Adornee=c
-            h.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
-            h.FillTransparency=0.45
-            h.OutlineTransparency=0
-            h.FillColor=col
-            h.OutlineColor=col
-            h.Parent=c
-            HL[p]=h
-        else
-            h.FillColor=col
-            h.OutlineColor=col
-        end
-    end)
-    if not ok or not HL[p] or not HL[p].Parent then
-        if HL[p] then HL[p]:Destroy(); HL[p]=nil end
-        local boxes=HLPart[p]
-        if not boxes then boxes={}; HLPart[p]=boxes end
-        for _,part in ipairs(c:GetDescendants()) do
-            if part:IsA("BasePart") and part.Transparency<0.9 and part.Size.Magnitude<30 then
-                local b=boxes[part]
-                if not b or b.Parent~=part then
-                    if b then b:Destroy() end
-                    b=Instance.new("BoxHandleAdornment")
-                    b.Adornee=part
-                    b.AlwaysOnTop=true
-                    b.Transparency=0.5
-                    b.Size=part.Size+Vector3.new(0.1,0.1,0.1)
-                    b.Color3=col
-                    b.ZIndex=5
-                    b.Parent=part
-                    boxes[part]=b
-                else
-                    b.Color3=col
-                end
-            end
-        end
+    if p==pl then col=C.LC else col=colorFor(k) end
+    local h=HL[p]
+    if not h or h.Parent~=c then
+        if h then h:Destroy() end
+        h=Instance.new("Highlight")
+        h.Name="VD_HL"
+        h.Adornee=c
+        h.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
+        h.FillTransparency=0.45
+        h.OutlineTransparency=0
+        h.FillColor=col
+        h.OutlineColor=col
+        h.Parent=c
+        HL[p]=h
     else
-        if HLPart[p] then
-            for _,b in pairs(HLPart[p]) do pcall(function() b:Destroy() end) end
-            HLPart[p]=nil
-        end
+        h.Enabled=true
+        h.FillColor=col
+        h.OutlineColor=col
     end
+    if HLPart[p] then for _,b in pairs(HLPart[p]) do pcall(function() b.Enabled=true; b.Color3=col end) end end
+end
+
+local function applyColorNPC(m)
+    if not m or not m.Parent then
+        if HLBot[m] then HLBot[m]:Destroy(); HLBot[m]=nil end
+        if HLBotPart[m] then
+            for _,b in pairs(HLBotPart[m]) do pcall(function() b:Destroy() end) end
+            HLBotPart[m]=nil
+        end
+        return
+    end
+    local k=isBotKiller(m)
+    local want=(k and C.EK) or (not k and C.EP)
+    if not want then
+        if HLBot[m] then HLBot[m].Enabled=false end
+        if HLBotPart[m] then for _,b in pairs(HLBotPart[m]) do pcall(function() b.Enabled=false end) end end
+        return
+    end
+    local col=colorFor(k)
+    local h=HLBot[m]
+    if not h or h.Parent~=m then
+        if h then h:Destroy() end
+        h=Instance.new("Highlight")
+        h.Name="VD_HLB"
+        h.Adornee=m
+        h.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
+        h.FillTransparency=0.45
+        h.OutlineTransparency=0
+        h.FillColor=col
+        h.OutlineColor=col
+        h.Parent=m
+        HLBot[m]=h
+    else
+        h.Enabled=true
+        h.FillColor=col
+        h.OutlineColor=col
+    end
+    if HLBotPart[m] then for _,b in pairs(HLBotPart[m]) do pcall(function() b.Enabled=true; b.Color3=col end) end end
 end
 
 local box=applyColor
@@ -259,10 +296,7 @@ local function isFixed(o)
     local hasPrompt=false
     local promptActive=false
     for _,d in ipairs(m:GetDescendants()) do
-        if d:IsA("ProximityPrompt") then
-            hasPrompt=true
-            if d.Enabled then promptActive=true end
-        end
+        if d:IsA("ProximityPrompt") then hasPrompt=true; if d.Enabled then promptActive=true end end
         if d:IsA("BoolValue") then
             local dn=d.Name:lower()
             if (dn:find("fixed") or dn:find("done") or dn:find("complete") or dn:find("repair")) and d.Value then return true end
@@ -392,9 +426,13 @@ task.spawn(function()
     while task.wait(0.5) do
         resolveKillers()
         for _,p in ipairs(P:GetPlayers()) do pcall(box,p) end
+        for _,m in ipairs(getBots()) do pcall(applyColorNPC,m) end
         pcall(scanG)
         for _,p in ipairs(P:GetPlayers()) do
             if p~=pl and isKOne(p) and p.Character and C.EK then pcall(mkCone,p.Character) end
+        end
+        for _,m in ipairs(getBots()) do
+            if isBotKiller(m) and C.EK then pcall(mkCone,m) end
         end
     end
 end)
@@ -436,7 +474,7 @@ task.spawn(function()
     end
 end)
 
-_G.VD={C=C,P=P,pl=pl,isK=isK,isKOne=isKOne,resolveKillers=resolveKillers,box=box,scanG=scanG,zoom=zoom,sky=sky,gp=gp,mkCone=mkCone}
+_G.VD={C=C,P=P,pl=pl,isK=isK,isKOne=isKOne,resolveKillers=resolveKillers,box=box,scanG=scanG,zoom=zoom,sky=sky,gp=gp,mkCone=mkCone,getBots=getBots,isBotKiller=isBotKiller}
 print("[VD] PART 1 OK")
 local VD=_G.VD
 local P=VD.P
@@ -466,7 +504,7 @@ local function buildGUI()
     T.Size=UDim2.new(1,-50,0,22)
     T.Position=UDim2.new(0,8,0,0)
     T.BackgroundTransparency=1
-    T.Text="VD v52"
+    T.Text="VD v55"
     T.TextColor3=Color3.fromRGB(230,230,240)
     T.Font=Enum.Font.GothamBold
     T.TextSize=12
@@ -676,6 +714,15 @@ local function buildGUI()
                         end
                     end
                 end
+                for _,m in ipairs(VD.getBots()) do
+                    if VD.isBotKiller(m) then
+                        local h=m:FindFirstChild("HumanoidRootPart")
+                        if h then
+                            local d=(h.Position-mh.Position).Magnitude
+                            if not md or d<md then md=d end
+                        end
+                    end
+                end
             end
             DL.Text=md and string.format("Killer: %.0f",md) or "Killer: --"
         end
@@ -706,31 +753,54 @@ local W=game:GetService("Workspace")
 local U=game:GetService("UserInputService")
 local R=game:GetService("RunService")
 
-local AB={Enabled=false,Target=nil,Hits=0,AutoNext=true,LockUntil=0,LastAttackTick=0}
+local AB={Enabled=false,Target=nil,Hits=0,AutoNext=true,LastAttackTick=0}
 _G.VD.AB=AB
 
-local function isDown(ch)
+local function isDownChar(ch)
     if not ch then return true end
     local hum=ch:FindFirstChildOfClass("Humanoid")
     if not hum or hum.Health<=0 then return true end
-    if hum.PlatformStand then return true end
-    local hrp=ch:FindFirstChild("HumanoidRootPart")
-    if hrp and hrp.CFrame.UpVector.Y<0.5 then return true end
     return false
 end
 
-local function findPlayerAt(pos, onlyTarget, radius)
-    local c=W.CurrentCamera
-    local best,bd=nil, radius or 55
+local function getTargetChar(t)
+    if not t then return nil end
+    if t:IsA("Player") then return t.Character end
+    return t
+end
+
+local function getAllEnemies()
+    local list={}
     for _,p in ipairs(P:GetPlayers()) do
-        if p~=pl and p.Character then
-            if onlyTarget and p~=AB.Target then continue end
-            local hrp=p.Character:FindFirstChild("HumanoidRootPart")
-            if hrp and not isDown(p.Character) then
-                local sp,onScreen=c:WorldToViewportPoint(hrp.Position)
+        if p~=pl and p.Character and not isDownChar(p.Character) then
+            table.insert(list, p)
+        end
+    end
+    if VD.getBots then
+        for _,m in ipairs(VD.getBots()) do
+            if m~=pl.Character and not isDownChar(m) then
+                table.insert(list, m)
+            end
+        end
+    end
+    return list
+end
+
+local function pickTargetByScreen()
+    local cam=W.CurrentCamera
+    if not cam then return nil end
+    local vp=U:GetViewportSize()
+    local center=Vector2.new(vp.X/2, vp.Y/2)
+    local best,bd=nil, math.huge
+    for _,t in ipairs(getAllEnemies()) do
+        local ch=getTargetChar(t)
+        if ch then
+            local hrp=ch:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local sp,onScreen=cam:WorldToViewportPoint(hrp.Position)
                 if onScreen then
-                    local d=(Vector2.new(sp.X,sp.Y)-pos).Magnitude
-                    if d<bd then bd=d; best=p end
+                    local d=(Vector2.new(sp.X,sp.Y)-center).Magnitude
+                    if d<bd then bd=d; best=t end
                 end
             end
         end
@@ -738,116 +808,90 @@ local function findPlayerAt(pos, onlyTarget, radius)
     return best
 end
 
-local function isGuiClick(pos)
-    local pg=pl:FindFirstChild("PlayerGui")
-    if not pg then return false end
-    for _,g in ipairs(pg:GetDescendants()) do
-        if g:IsA("GuiButton") and g.Visible then
-            local p=g
-            local own=false
-            for _=1,5 do
-                if p and (p.Name=="VD_G" or p.Name=="VD_AB" or p.Name=="VD_CR") then own=true; break end
-                p=p.Parent
-            end
-            if not own then
-                local p2=g.AbsolutePosition
-                local sz=g.AbsoluteSize
-                if sz.X>10 and sz.Y>10 and pos.X>=p2.X and pos.X<=p2.X+sz.X and pos.Y>=p2.Y and pos.Y<=p2.Y+sz.Y then
-                    return true
+local function findTargetAt(pos)
+    local cam=W.CurrentCamera
+    if not cam then return nil end
+    local best,bd=nil, 90
+    for _,t in ipairs(getAllEnemies()) do
+        local ch=getTargetChar(t)
+        if ch then
+            local hrp=ch:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local sp,onScreen=cam:WorldToViewportPoint(hrp.Position)
+                if onScreen then
+                    local d=(Vector2.new(sp.X,sp.Y)-pos).Magnitude
+                    if d<bd then bd=d; best=t end
                 end
             end
         end
     end
-    return false
+    return best
 end
 
 U.InputBegan:Connect(function(input,processed)
-    if processed then return end
     if not C.AB then return end
-    if not VD.isK(pl) then return end
+    if not AB.Enabled then return end
     if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
         local pos=Vector2.new(input.Position.X,input.Position.Y)
-        if isGuiClick(pos) then return end
-
-        if AB.Target then
-            local cur=findPlayerAt(pos,true,70)
-            if cur then
-                AB.Enabled=true
-                AB.LockUntil=tick()+0.4
-                return
-            end
-        end
-
-        if tick()<AB.LockUntil then return end
-
-        local t=findPlayerAt(pos,false,55)
+        local t=findTargetAt(pos)
         if t then
             AB.Target=t
             AB.Hits=0
-            AB.Enabled=true
-            AB.LockUntil=tick()+0.3
         end
     end
 end)
 
 R.RenderStepped:Connect(function()
-    if not C.AB or not AB.Enabled or not AB.Target then return end
-    local ch=AB.Target.Character
-    if not ch or isDown(ch) then
-        AB.Target=nil
+    if not C.AB then return end
+    if not AB.Enabled then return end
+
+    local ch=getTargetChar(AB.Target)
+    if not ch or isDownChar(ch) then
+        AB.Target=pickTargetByScreen()
         AB.Hits=0
-        AB.Enabled=false
-        return
+        ch=getTargetChar(AB.Target)
+        if not ch then return end
     end
+
     local hrp=ch:FindFirstChild("HumanoidRootPart")
     local myCh=pl.Character
     local myHrp=myCh and myCh:FindFirstChild("HumanoidRootPart")
     if not hrp or not myHrp then return end
+
     local dir=hrp.Position-myHrp.Position
     local flat=Vector3.new(dir.X,0,dir.Z)
     if flat.Magnitude>0.1 then
         myHrp.CFrame=CFrame.lookAt(myHrp.Position,myHrp.Position+flat.Unit)
     end
-    local c=W.CurrentCamera
-    if c then c.CFrame=CFrame.lookAt(c.CFrame.Position,hrp.Position) end
+    local cam=W.CurrentCamera
+    if cam then cam.CFrame=CFrame.lookAt(cam.CFrame.Position,hrp.Position) end
+
     if flat.Magnitude<6 then
         if tick()-AB.LastAttackTick>0.5 then
             AB.LastAttackTick=tick()
             AB.Hits=AB.Hits+1
-            AB.LockUntil=tick()+0.6
             if AB.Hits>=2 then
                 if AB.AutoNext then
-                    local np=nil
-                    for _,p in ipairs(P:GetPlayers()) do
-                        if p~=pl and p~=AB.Target and p.Character and not isDown(p.Character) then
-                            np=p
-                            break
-                        end
-                    end
-                    AB.Target=np
-                    AB.Hits=0
-                    if not np then AB.Enabled=false end
+                    AB.Target=pickTargetByScreen()
                 else
                     AB.Target=nil
-                    AB.Hits=0
-                    AB.Enabled=false
                 end
+                AB.Hits=0
             end
         end
     end
 end)
 
 task.spawn(function()
-    while task.wait(1) do
+    while task.wait(0.5) do
         local nowK=VD.isK(pl)
-        if nowK and C.AB and not AB.Enabled and not AB.Target then
-            AB.Enabled=true
-        elseif not nowK and AB.Enabled then
-            AB.Enabled=false
-            AB.Target=nil
-            AB.Hits=0
-        end
+        AB.Enabled = (nowK and C.AB)
     end
+end)
+
+pl.CharacterAdded:Connect(function()
+    AB.Target=nil
+    AB.Hits=0
 end)
 
 local function buildAB()
@@ -860,8 +904,8 @@ local function buildAB()
     g.Parent=par
     local lbl=Instance.new("TextLabel",g)
     lbl.Name="Target"
-    lbl.Size=UDim2.new(0,200,0,24)
-    lbl.Position=UDim2.new(0.5,-100,0,10)
+    lbl.Size=UDim2.new(0,220,0,24)
+    lbl.Position=UDim2.new(0.5,-110,0,10)
     lbl.BackgroundColor3=Color3.fromRGB(18,18,22)
     lbl.BackgroundTransparency=0.2
     lbl.Text="AB: OFF"
@@ -875,7 +919,7 @@ local function buildAB()
             if C.AB and AB.Enabled and AB.Target then
                 lbl.Text=string.format("AB: %s [%d/2]",AB.Target.Name,AB.Hits)
             elseif C.AB and AB.Enabled then
-                lbl.Text="AB: ON (tap player)"
+                lbl.Text="AB: ON (auto)"
             else
                 lbl.Text="AB: OFF"
             end
@@ -892,7 +936,4 @@ task.spawn(function()
     end
 end)
 
-VD.resolveKillers()
-VD.sky()
-pcall(VD.scanG)
-print("[VD] PART 3 OK - v52")
+print("[VD] PART 3 OK - v55")
