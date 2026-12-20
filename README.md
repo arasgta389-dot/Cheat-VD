@@ -78,6 +78,7 @@ end
 local function isKOne(p)
     if p==pl then return isK(pl) end
     if _killerCache[p] then return true end
+    if next(_killerCache)==nil then return isK(p) end
     return false
 end
 
@@ -137,25 +138,50 @@ local function applyColor(p)
     end
     local col
     if p==pl then col=C.LC else col=colorFor(k) end
-    local h=HL[p]
-    if not h or h.Parent~=c then
-        if h then h:Destroy() end
-        h=Instance.new("Highlight")
-        h.Name="VD_HL"
-        h.Adornee=c
-        h.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
-        h.FillTransparency=0.45
-        h.OutlineTransparency=0
-        h.FillColor=col
-        h.OutlineColor=col
-        h.Parent=c
-        HL[p]=h
-    else
-        h.Enabled=true
-        h.FillColor=col
-        h.OutlineColor=col
+    local ok=pcall(function()
+        local h=HL[p]
+        if not h or h.Parent~=c then
+            if h then h:Destroy() end
+            h=Instance.new("Highlight")
+            h.Name="VD_HL"
+            h.Adornee=c
+            h.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
+            h.FillTransparency=0.45
+            h.OutlineTransparency=0
+            h.FillColor=col
+            h.OutlineColor=col
+            h.Parent=c
+            HL[p]=h
+        else
+            h.Enabled=true
+            h.FillColor=col
+            h.OutlineColor=col
+        end
+    end)
+    if not ok or not HL[p] or not HL[p].Parent then
+        local boxes=HLPart[p]
+        if not boxes then boxes={}; HLPart[p]=boxes end
+        for _,part in ipairs(c:GetDescendants()) do
+            if part:IsA("BasePart") and part.Transparency<0.9 and part.Size.Magnitude<30 then
+                local b=boxes[part]
+                if not b or b.Parent~=part then
+                    if b then b:Destroy() end
+                    b=Instance.new("BoxHandleAdornment")
+                    b.Adornee=part
+                    b.AlwaysOnTop=true
+                    b.Transparency=0.5
+                    b.Size=part.Size+Vector3.new(0.1,0.1,0.1)
+                    b.Color3=col
+                    b.ZIndex=5
+                    b.Parent=part
+                    boxes[part]=b
+                else
+                    b.Enabled=true
+                    b.Color3=col
+                end
+            end
+        end
     end
-    if HLPart[p] then for _,b in pairs(HLPart[p]) do pcall(function() b.Enabled=true; b.Color3=col end) end end
 end
 
 local function applyColorNPC(m)
@@ -175,25 +201,50 @@ local function applyColorNPC(m)
         return
     end
     local col=colorFor(k)
-    local h=HLBot[m]
-    if not h or h.Parent~=m then
-        if h then h:Destroy() end
-        h=Instance.new("Highlight")
-        h.Name="VD_HLB"
-        h.Adornee=m
-        h.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
-        h.FillTransparency=0.45
-        h.OutlineTransparency=0
-        h.FillColor=col
-        h.OutlineColor=col
-        h.Parent=m
-        HLBot[m]=h
-    else
-        h.Enabled=true
-        h.FillColor=col
-        h.OutlineColor=col
+    local ok=pcall(function()
+        local h=HLBot[m]
+        if not h or h.Parent~=m then
+            if h then h:Destroy() end
+            h=Instance.new("Highlight")
+            h.Name="VD_HLB"
+            h.Adornee=m
+            h.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
+            h.FillTransparency=0.45
+            h.OutlineTransparency=0
+            h.FillColor=col
+            h.OutlineColor=col
+            h.Parent=m
+            HLBot[m]=h
+        else
+            h.Enabled=true
+            h.FillColor=col
+            h.OutlineColor=col
+        end
+    end)
+    if not ok or not HLBot[m] or not HLBot[m].Parent then
+        local boxes=HLBotPart[m]
+        if not boxes then boxes={}; HLBotPart[m]=boxes end
+        for _,part in ipairs(m:GetDescendants()) do
+            if part:IsA("BasePart") and part.Transparency<0.9 and part.Size.Magnitude<30 then
+                local b=boxes[part]
+                if not b or b.Parent~=part then
+                    if b then b:Destroy() end
+                    b=Instance.new("BoxHandleAdornment")
+                    b.Adornee=part
+                    b.AlwaysOnTop=true
+                    b.Transparency=0.5
+                    b.Size=part.Size+Vector3.new(0.1,0.1,0.1)
+                    b.Color3=col
+                    b.ZIndex=5
+                    b.Parent=part
+                    boxes[part]=b
+                else
+                    b.Enabled=true
+                    b.Color3=col
+                end
+            end
+        end
     end
-    if HLBotPart[m] then for _,b in pairs(HLBotPart[m]) do pcall(function() b.Enabled=true; b.Color3=col end) end end
 end
 
 local box=applyColor
@@ -412,12 +463,14 @@ end)
 for _,p in ipairs(P:GetPlayers()) do
     p.CharacterAdded:Connect(function()
         task.wait(0.3)
+        resolveKillers()
         pcall(applyColor,p)
     end)
 end
 P.PlayerAdded:Connect(function(p)
     p.CharacterAdded:Connect(function()
         task.wait(0.3)
+        resolveKillers()
         pcall(applyColor,p)
     end)
 end)
@@ -504,7 +557,7 @@ local function buildGUI()
     T.Size=UDim2.new(1,-50,0,22)
     T.Position=UDim2.new(0,8,0,0)
     T.BackgroundTransparency=1
-    T.Text="VD v55"
+    T.Text="VD v56"
     T.TextColor3=Color3.fromRGB(230,230,240)
     T.Font=Enum.Font.GothamBold
     T.TextSize=12
@@ -936,4 +989,7 @@ task.spawn(function()
     end
 end)
 
-print("[VD] PART 3 OK - v55")
+VD.resolveKillers()
+VD.sky()
+pcall(VD.scanG)
+print("[VD] PART 3 OK - v56")
